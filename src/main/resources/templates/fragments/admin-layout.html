@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!-- 관리자 페이지 전용 헤더 fragment -->
+<header th:fragment="adminHeader" class="header" style="background:#2c3e50;">
+    <a class="logo" href="/admin" style="color:#fff;">⚙ 오늘뭐먹지 관리자</a>
+    <nav class="nav">
+        <a href="/" style="color:#bdc3c7;">← 메인 사이트</a>
+        <span style="color:#bdc3c7;"
+              th:text="${session.loginMember != null ? session.loginMember.memberName + ' (ADMIN)' : '관리자 (ADMIN)'}">
+            관리자님 (ADMIN)
+        </span>
+        <a href="/member/logout" style="color:#bdc3c7;">로그아웃</a>
+    </nav>
+</header>
+
+</body>
+</html>

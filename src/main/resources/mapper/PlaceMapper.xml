@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.todayeat.mapper.PlaceMapper">
+
+    <!--
+        id="findByKakaoId" — PlaceMapper 인터페이스의 findByKakaoId() 메서드와 연결
+        resultType — 조회 결과 한 행을 PlaceDTO에 담아 반환
+                     결과가 없으면 null 반환
+
+        KAKAO_PLACE_ID — 카카오맵이 각 장소에 부여한 고유 ID
+                         같은 카카오 장소 ID = 같은 실제 장소이므로 중복 저장 기준이 됨
+    -->
+    <select id="findByKakaoId" resultType="com.todayeat.dto.PlaceDTO">
+        SELECT PLACE_ID, KAKAO_PLACE_ID, PLACE_NAME, PLACE_ADDRESS, PLACE_LAT, PLACE_LNG
+        FROM PLACE
+        WHERE KAKAO_PLACE_ID = #{kakaoPlaceId}
+    </select>
+
+    <!--
+        id="save" — PlaceMapper 인터페이스의 save() 메서드와 연결
+        useGeneratedKeys="true" — DB가 AUTO_INCREMENT로 생성한 PK를 Java에 돌려줌
+        keyProperty="placeId"   — 돌려받은 PK를 PlaceDTO의 placeId 필드에 자동으로 채워 넣음
+
+        INSERT 실행 후 placeDTO.getPlaceId() 를 호출하면 방금 생성된 PLACE_ID 값을 바로 사용 가능
+    -->
+    <insert id="save" useGeneratedKeys="true" keyProperty="placeId">
+        INSERT INTO PLACE (KAKAO_PLACE_ID, PLACE_NAME, PLACE_ADDRESS, PLACE_LAT, PLACE_LNG)
+        VALUES (#{kakaoPlaceId}, #{placeName}, #{placeAddress}, #{placeLat}, #{placeLng})
+    </insert>
+
+</mapper>

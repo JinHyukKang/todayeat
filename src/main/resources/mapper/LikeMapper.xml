@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.todayeat.mapper.LikeMapper">
+
+	<!--
+        id="insert" — LikeMapper 인터페이스의 insert() 메서드와 연결
+        POST_LIKE 테이블에 게시글 번호와 회원 번호를 삽입
+        LIKE_CREATED_AT은 DEFAULT NOW()로 DB가 자동 기록
+    -->
+	<insert id="insert">
+		INSERT INTO POST_LIKE (POST_ID, MEMBER_ID)
+		VALUES (#{postId}, #{memberId})
+	</insert>
+
+	<!--
+        id="delete" — LikeMapper 인터페이스의 delete() 메서드와 연결
+        ⚠️ WHERE 조건 두 개 필수: POST_ID와 MEMBER_ID 모두 일치해야 삭제
+           하나라도 빠지면 의도하지 않은 행이 삭제됨
+    -->
+	<delete id="delete">
+		DELETE FROM POST_LIKE
+		WHERE POST_ID = #{postId} AND MEMBER_ID = #{memberId}
+	</delete>
+
+	<!--
+        id="isLiked" — LikeMapper 인터페이스의 isLiked() 메서드와 연결
+        resultType="int" — COUNT(*) 결과(정수)를 반환
+        결과값: 1(좋아요 있음) 또는 0(좋아요 없음)
+    -->
+	<select id="isLiked" resultType="int">
+		SELECT COUNT(*)
+		FROM POST_LIKE
+		WHERE POST_ID = #{postId} AND MEMBER_ID = #{memberId}
+	</select>
+
+	<!--
+        id="countByPostId" — LikeMapper 인터페이스의 countByPostId() 메서드와 연결
+        parameterType="int" — 게시글 번호(정수)를 전달받음
+        resultType="int" — COUNT(*) 결과(정수)를 반환
+    -->
+	<select id="countByPostId" parameterType="int" resultType="int">
+		SELECT COUNT(*)
+		FROM POST_LIKE
+		WHERE POST_ID = #{postId}
+	</select>
+
+	<!-- ─── 28강(재작성) 추가: 연쇄 삭제용 ─── -->
+
+	<!-- 특정 게시글의 좋아요 전부 삭제 -->
+	<delete id="deleteByPost" parameterType="int">
+		DELETE FROM POST_LIKE WHERE POST_ID = #{postId}
+	</delete>
+
+	<!-- 특정 회원이 누른 좋아요 전부 삭제 -->
+	<delete id="deleteByMember" parameterType="int">
+		DELETE FROM POST_LIKE WHERE MEMBER_ID = #{memberId}
+	</delete>
+
+</mapper>

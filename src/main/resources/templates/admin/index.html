@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+
+<head>
+	<meta charset="UTF-8">
+	<title>오늘뭐먹지 - 관리자</title>
+	<link rel="stylesheet" href="/css/style.css">
+</head>
+
+<body>
+
+	<header th:replace="~{fragments/admin-layout :: adminHeader}"></header>
+
+	<div class="container">
+		<div class="page-title">관리자 페이지</div>
+
+		<!-- ===== 통계 카드 4개 ===== -->
+		<div style="display:grid; grid-template-columns:repeat(4,1fr); gap:16px; margin-bottom:28px;">
+			<div class="card text-center" style="padding:20px;">
+				<div style="font-size:1.8rem; font-weight:bold; color:#4a90d9;" th:text="${totalMember}">0</div>
+				<div class="text-muted text-sm mt-8">전체 회원</div>
+			</div>
+			<div class="card text-center" style="padding:20px;">
+				<div style="font-size:1.8rem; font-weight:bold; color:#e74c3c;" th:text="${withdrawCount}">0</div>
+				<div class="text-muted text-sm mt-8">탈퇴 신청</div>
+			</div>
+			<div class="card text-center" style="padding:20px;">
+				<div style="font-size:1.8rem; font-weight:bold; color:#27ae60;" th:text="${totalPost}">0</div>
+				<div class="text-muted text-sm mt-8">전체 게시글</div>
+			</div>
+			<div class="card text-center" style="padding:20px;">
+				<div style="font-size:1.8rem; font-weight:bold; color:#f39c12;" th:text="${totalComment}">0</div>
+				<div class="text-muted text-sm mt-8">전체 댓글</div>
+			</div>
+		</div>
+
+		<!-- ===== 탭 버튼 ===== -->
+		<div class="tab-menu">
+			<button class="tab-btn active" type="button" data-tab="tab-member">회원 관리</button>
+			<button class="tab-btn" type="button" data-tab="tab-withdraw">
+				탈퇴 신청<span class="tab-badge" th:if="${withdrawCount > 0}" th:text="${withdrawCount}">0</span>
+			</button>
+			<button class="tab-btn" type="button" data-tab="tab-post">게시글 관리</button>
+			<button class="tab-btn" type="button" data-tab="tab-comment">댓글 관리</button>
+		</div>
+
+		<!-- ===== 탭1: 회원 관리 ===== -->
+		<div class="tab-content active" id="tab-member">
+			<div class="card" style="padding:0; overflow:hidden;">
+				<div
+					style="padding:16px 20px; border-bottom:1px solid #eee; display:flex; justify-content:space-between; align-items:center;">
+					<strong>회원 목록</strong>
+					<form action="/admin" method="get" class="flex gap-8">
+						<input class="form-control" type="text" name="keyword" th:value="${keyword}"
+							placeholder="이름·이메일 검색" style="width:200px; padding:6px 10px;">
+						<button class="btn btn-primary btn-sm" type="submit">검색</button>
+					</form>
+				</div>
+				<table class="table">
+					<thead>
+						<tr>
+							<th>번호</th>
+							<th>아이디</th>
+							<th>이름</th>
+							<th>이메일</th>
+							<th>가입 유형</th>
+							<th>가입일</th>
+							<th>관리</th>
+						</tr>
+					</thead>
+					<tbody>
+						<tr th:each="member : ${memberList}">
+							<td th:text="${member.memberId}">1</td>
+							<td th:text="${member.memberLoginId.startsWith('kakao_') or member.memberLoginId.startsWith('google_') ? '—' : member.memberLoginId}">
+								hong123</td>
+							<td th:text="${member.memberName}">홍길동</td>
+							<td th:text="${member.memberEmail}">hong@email.com</td>
+							<td>
+								<span th:if="${member.memberLoginId.startsWith('kakao_')}" class="badge"
+									style="background:#fff3cd; color:#856404;">카카오</span>
+								<span th:if="${member.memberLoginId.startsWith('google_')}" class="badge"
+									style="background:#fde8e8; color:#c0392b;">구글</span>
+								<span th:if="${!member.memberLoginId.startsWith('kakao_') and !member.memberLoginId.startsWith('google_')}"
+									class="badge badge-primary">일반</span>
+							</td>
+							<td th:text="${member.memberCreatedAt}">2025.04.01</td>
+							<td>
+								<form th:action="@{/admin/member/delete/{id}(id=${member.memberId})}" method="post"
+									onsubmit="return confirm('이 회원과 회원이 쓴 모든 글·댓글이 삭제됩니다. 강제탈퇴할까요?')">
+									<button class="btn btn-danger btn-sm" type="submit">강제탈퇴</button>
+								</form>
+							</td>
+						</tr>
+						<tr th:if="${#lists.isEmpty(memberList)}">
+							<td colspan="7" style="text-align:center; padding:20px; color:#999;">회원이 없습니다.</td>
+						</tr>
+					</tbody>
+				</table>
+				<div class="pagination" style="padding:16px;">
+					<a class="page-btn" th:if="${pageInfo.hasPrevBlock}"
+						th:href="@{/admin(keyword=${keyword}, page=${pageInfo.startPage - 1})}">◀</a>
+					<a th:each="p : ${#numbers.sequence(pageInfo.startPage, pageInfo.endPage)}"
+						th:href="@{/admin(keyword=${keyword}, page=${p})}" th:text="${p}"
+						th:classappend="${p == pageInfo.currentPage} ? 'active'" class="page-btn">1</a>
+					<a class="page-btn" th:if="${pageInfo.hasNextBlock}"
+						th:href="@{/admin(keyword=${keyword}, page=${pageInfo.endPage + 1})}">▶</a>
+				</div>
+			</div>
+		</div>
+
+		<!-- ===== 탭2: 탈퇴 신청 ===== -->
+		<div class="tab-content" id="tab-withdraw">
+			<div class="card" style="padding:0; overflow:hidden;">
+				<div style="padding:16px 20px; border-bottom:1px solid #eee;">
+					<strong>탈퇴 신청 회원</strong>
+					<span class="text-muted text-sm">— 승인하면 회원과 모든 데이터가 완전히 삭제됩니다</span>
+				</div>
+				<table class="table">
+					<thead>
+						<tr>
+							<th>번호</th>
+							<th>아이디</th>
+							<th>이름</th>
+							<th>이메일</th>
+							<th>가입일</th>
+							<th>처리</th>
+						</tr>
+					</thead>
+					<tbody>
+						<tr th:each="member : ${withdrawList}">
+							<td th:text="${member.memberId}">1</td>
+							<td th:text="${member.memberLoginId.startsWith('kakao_') or member.memberLoginId.startsWith('google_') ? '—' : member.memberLoginId}">
+								hong123</td>
+							<td th:text="${member.memberName}">홍길동</td>
+							<td th:text="${member.memberEmail}">hong@email.com</td>
+							<td th:text="${member.memberCreatedAt}">2025.04.01</td>
+							<td>
+								<!-- 강제탈퇴와 같은 URL 사용 — 결국 같은 완전 삭제 -->
+								<form th:action="@{/admin/member/delete/{id}(id=${member.memberId})}" method="post"
+									onsubmit="return confirm('탈퇴를 승인하면 되돌릴 수 없습니다. 삭제할까요?')">
+									<button class="btn btn-danger btn-sm" type="submit">탈퇴 승인(삭제)</button>
+								</form>
+							</td>
+						</tr>
+						<tr th:if="${#lists.isEmpty(withdrawList)}">
+							<td colspan="6" style="text-align:center; padding:20px; color:#999;">탈퇴 신청이 없습니다.</td>
+						</tr>
+					</tbody>
+				</table>
+			</div>
+		</div>
+
+		<!-- ===== 탭3: 게시글 관리 ===== -->
+		<div class="tab-content" id="tab-post">
+			<div class="card" style="padding:0; overflow:hidden;">
+				<div style="padding:16px 20px; border-bottom:1px solid #eee;"><strong>최근 게시글</strong></div>
+				<table class="table">
+					<thead>
+						<tr>
+							<th>번호</th>
+							<th>제목</th>
+							<th>작성자</th>
+							<th>별점</th>
+							<th>좋아요</th>
+							<th>작성일</th>
+							<th>관리</th>
+						</tr>
+					</thead>
+					<tbody>
+						<tr th:each="post : ${postList}">
+							<td th:text="${post.postId}">5</td>
+							<td>
+								<a th:href="@{/post/{id}(id=${post.postId})}" th:text="${post.postTitle}"
+									style="color:#4a90d9; text-decoration:none;">게시글 제목</a>
+							</td>
+							<td th:text="${post.memberName}">홍길동</td>
+							<td>
+								<span class="stars-sm" th:text="${'★'.repeat(post.postRating)}">★★★★★</span>
+							</td>
+							<td th:text="${post.likeCount}">0</td>
+							<td th:text="${post.postCreatedAt}">2025.04.23</td>
+							<td>
+								<form th:action="@{/admin/post/delete/{id}(id=${post.postId})}" method="post"
+									onsubmit="return confirm('게시글과 달린 댓글·좋아요가 모두 삭제됩니다. 삭제할까요?')">
+									<button class="btn btn-danger btn-sm" type="submit">삭제</button>
+								</form>
+							</td>
+						</tr>
+						<tr th:if="${#lists.isEmpty(postList)}">
+							<td colspan="7" style="text-align:center; padding:20px; color:#999;">게시글이 없습니다.</td>
+						</tr>
+					</tbody>
+				</table>
+			</div>
+		</div>
+
+		<!-- ===== 탭4: 댓글 관리 ===== -->
+		<div class="tab-content" id="tab-comment">
+			<div class="card" style="padding:0; overflow:hidden;">
+				<div style="padding:16px 20px; border-bottom:1px solid #eee;"><strong>최근 댓글</strong></div>
+				<table class="table">
+					<thead>
+						<tr>
+							<th>번호</th>
+							<th>내용</th>
+							<th>작성자</th>
+							<th>게시글</th>
+							<th>작성일</th>
+							<th>관리</th>
+						</tr>
+					</thead>
+					<tbody>
+						<tr th:each="comment : ${commentList}">
+							<td th:text="${comment.commentId}">1</td>
+							<td th:text="${comment.commentContent}">댓글 내용</td>
+							<td th:text="${comment.memberName}">홍길동</td>
+							<td>
+								<a th:href="@{/post/{id}(id=${comment.postId})}" th:text="${comment.postTitle}"
+									style="color:#4a90d9; text-decoration:none;">게시글 제목</a>
+							</td>
+							<td th:text="${comment.commentCreatedAt}">2025.04.23</td>
+							<td>
+								<form th:action="@{/admin/comment/delete/{id}(id=${comment.commentId})}" method="post"
+									onsubmit="return confirm('댓글을 삭제할까요?')">
+									<button class="btn btn-danger btn-sm" type="submit">삭제</button>
+								</form>
+							</td>
+						</tr>
+						<tr th:if="${#lists.isEmpty(commentList)}">
+							<td colspan="6" style="text-align:center; padding:20px; color:#999;">댓글이 없습니다.</td>
+						</tr>
+					</tbody>
+				</table>
+			</div>
+		</div>
+
+	</div>
+
+	<footer th:replace="~{fragments/layout :: footer}"></footer>
+
+	<!-- ===== 탭 전환 스크립트 ===== -->
+	<script>
+		// [1] 탭 버튼들과 내용 영역들을 모두 가져옴
+		const tabButtons = document.querySelectorAll('.tab-btn');
+		const tabContents = document.querySelectorAll('.tab-content');
+
+		// [2] 버튼마다 클릭 동작 연결
+		tabButtons.forEach(function (button) {
+			button.addEventListener('click', function () {
+				const targetId = button.dataset.tab;          // 보여줄 영역 id (예: tab-post)
+
+				tabButtons.forEach(b => b.classList.remove('active'));   // 전부 강조 해제
+				tabContents.forEach(c => c.classList.remove('active'));  // 전부 숨김
+
+				button.classList.add('active');                          // 누른 버튼 강조
+				document.getElementById(targetId).classList.add('active'); // 짝 영역만 표시
+			});
+		});
+	</script>
+
+</body>
+
+</html>

@@ -1,0 +1,190 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+    PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<!--
+    namespace — 이 XML이 어떤 Mapper 인터페이스와 연결될지 지정
+    반드시 인터페이스의 전체 경로(패키지명 포함)를 정확히 입력해야 함
+-->
+<mapper namespace="com.todayeat.mapper.MemberMapper">
+
+    <!--
+        id="join" — MemberMapper 인터페이스의 join() 메서드와 연결
+        parameterType — 전달받는 데이터 타입 (MemberDTO 전체 경로)
+        #{memberLoginId} — MemberDTO의 memberLoginId 필드 값이 자동으로 들어옴
+    -->
+    <insert id="join" parameterType="com.todayeat.dto.MemberDTO">
+        INSERT INTO MEMBER (MEMBER_LOGINID, MEMBER_PWD, MEMBER_NAME, MEMBER_EMAIL)
+        VALUES (#{memberLoginId}, #{memberPwd}, #{memberName}, #{memberEmail})
+    </insert>
+    <!-- MEMBER_ROLE, MEMBER_STATUS, MEMBER_CREATED_AT 은 DB 기본값으로 자동 입력됨 -->
+
+    <!--
+        id="findByLoginId" — MemberMapper 인터페이스의 findByLoginId() 메서드와 연결
+        parameterType="String" — 문자열(아이디)을 전달받음
+        resultType — 조회 결과를 MemberDTO에 담아서 반환
+        조회 결과가 없으면 null 반환
+    -->
+    <select id="findByLoginId" parameterType="String" resultType="com.todayeat.dto.MemberDTO">
+        SELECT * FROM MEMBER WHERE MEMBER_LOGINID = #{memberLoginId}
+    </select>
+
+    <!-- 회원 번호(PK)로 회원 1명 조회 — 마이페이지 표시용 -->
+    <select id="findById" parameterType="int"
+            resultType="com.todayeat.dto.MemberDTO">
+        SELECT * FROM MEMBER WHERE MEMBER_ID = #{memberId}
+    </select>
+
+    <!-- 회원 이름 수정 — SET 절에 이름만 있어서 다른 컬럼은 변경되지 않음 -->
+    <update id="updateInfo" parameterType="com.todayeat.dto.MemberDTO">
+        UPDATE MEMBER
+        SET MEMBER_NAME = #{memberName}
+        WHERE MEMBER_ID = #{memberId}
+    </update>
+
+    <!-- 비밀번호 변경 -->
+    <update id="updatePwd" parameterType="com.todayeat.dto.MemberDTO">
+        UPDATE MEMBER
+        SET MEMBER_PWD = #{memberPwd}
+        WHERE MEMBER_ID = #{memberId}
+    </update>
+
+    <!--
+        회원 탈퇴 "신청" — 곧바로 지우지 않고 상태만 WITHDRAW 로 바꿈
+        실제 삭제는 관리자가 함 (탈퇴 신청 → 관리자 승인 삭제 정책)
+        ACTIVE 가 아니면 로그인이 차단되므로, 신청 즉시 비활성 효과
+    -->
+    <update id="withdraw" parameterType="int">
+        UPDATE MEMBER
+        SET MEMBER_STATUS = 'WITHDRAW'
+        WHERE MEMBER_ID = #{memberId}
+    </update>
+
+    <!--
+        id="updateProfileImg" — MemberMapper.updateProfileImg() 와 연결
+        MEMBER_PROFILE_IMG 컬럼 하나만 수정
+
+        updateInfo 와 SQL 을 분리한 이유:
+          사진을 선택하지 않은 채로 이름만 수정할 때
+          updateInfo 에 MEMBER_PROFILE_IMG = #{memberProfileImg} 를 넣으면
+          memberProfileImg = null 이 되어 기존 프로필 사진이 지워짐
+          → 이름 수정 SQL 과 사진 수정 SQL 을 분리해서 각각 필요할 때만 호출
+    -->
+    <update id="updateProfileImg" parameterType="com.todayeat.dto.MemberDTO">
+        UPDATE MEMBER
+        SET MEMBER_PROFILE_IMG = #{memberProfileImg}
+        WHERE MEMBER_ID = #{memberId}
+    </update>
+
+    <!--
+        id="findBySocial" — 소셜 타입 + 소셜 키로 연동된 회원 조회
+        MEMBER_SOCIAL(소셜 연동 정보) → MEMBER(회원 정보) 조인으로
+        MemberDTO 를 한 번에 반환
+
+        예시: socialType="KAKAO", socialKey="123456789" 로 조회하면
+              해당 카카오 계정으로 가입한 우리 DB 회원 정보가 반환됨
+        결과가 없으면 null → 신규 회원으로 처리
+    -->
+    <select id="findBySocial" resultType="com.todayeat.dto.MemberDTO">
+        SELECT m.*
+        FROM MEMBER m
+                 JOIN MEMBER_SOCIAL ms ON m.MEMBER_ID = ms.MEMBER_ID
+        WHERE ms.SOCIAL_TYPE = #{socialType}
+          AND ms.SOCIAL_KEY  = #{socialKey}
+    </select>
+
+    <!--
+        id="saveSocial" — MEMBER_SOCIAL 테이블에 소셜 연동 정보 INSERT
+        카카오 첫 로그인 시 MEMBER 테이블에 회원을 만든 뒤
+        이 쿼리로 MEMBER_SOCIAL 에도 연동 정보를 저장
+
+        SOCIAL_ID 는 AUTO_INCREMENT 이므로 INSERT 항목에서 제외
+    -->
+    <insert id="saveSocial" parameterType="com.todayeat.dto.MemberSocialDTO">
+        INSERT INTO MEMBER_SOCIAL (MEMBER_ID, SOCIAL_TYPE, SOCIAL_KEY)
+        VALUES (#{memberId}, #{socialType}, #{socialKey})
+    </insert>
+
+    <!-- 전체 활성 회원 수 (탈퇴 제외) — 통계 카드에 표시 -->
+    <select id="countAllMembers" resultType="int">
+        SELECT COUNT(*)
+        FROM MEMBER
+        WHERE MEMBER_STATUS != 'DELETED'
+    </select>
+
+    <!--
+        오늘 가입한 회원 수 — 통계 카드 "오늘 신규 가입"에 표시
+        CURDATE() — MySQL 에서 오늘 날짜를 반환하는 함수 (예: 2025-04-30)
+        DATE(MEMBER_CREATED_AT) — 날짜+시간 컬럼에서 날짜 부분만 꺼냄
+    -->
+    <select id="countTodayMembers" resultType="int">
+        SELECT COUNT(*)
+        FROM MEMBER
+        WHERE DATE(MEMBER_CREATED_AT) = CURDATE()
+    </select>
+
+    <!--
+        관리자 회원 목록 전체 건수 — 페이지네이션 분모 계산용
+        검색어가 있으면 이름 OR 이메일에 포함된 회원만 카운트
+    -->
+    <select id="countMembersForAdmin" resultType="int">
+        SELECT COUNT(*)
+        FROM MEMBER
+        WHERE MEMBER_STATUS = 'ACTIVE'
+        <if test="keyword != null and keyword != ''">
+            AND (MEMBER_NAME  LIKE CONCAT('%', #{keyword}, '%')
+              OR MEMBER_EMAIL LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+    </select>
+
+    <!--
+        관리자 회원 목록 — 검색 + 페이지네이션 (23강 게시글 목록과 동일한 패턴)
+        ORDER BY MEMBER_ID DESC — 가장 최근 가입순 정렬
+    -->
+    <select id="findMembersForAdmin" resultType="com.todayeat.dto.MemberDTO">
+        SELECT *
+        FROM MEMBER
+        WHERE MEMBER_STATUS = 'ACTIVE'
+        <if test="keyword != null and keyword != ''">
+            AND (MEMBER_NAME  LIKE CONCAT('%', #{keyword}, '%')
+              OR MEMBER_EMAIL LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        ORDER BY MEMBER_ID DESC
+        LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <!-- ─── 28강(재작성) 추가 ─────────────────────────────────── -->
+
+    <!-- 통계: 정상 회원 수 -->
+    <select id="countActiveMembers" resultType="int">
+        SELECT COUNT(*) FROM MEMBER WHERE MEMBER_STATUS = 'ACTIVE'
+    </select>
+
+    <!-- 통계: 탈퇴 신청 회원 수 -->
+    <select id="countWithdrawMembers" resultType="int">
+        SELECT COUNT(*) FROM MEMBER WHERE MEMBER_STATUS = 'WITHDRAW'
+    </select>
+
+    <!-- 탈퇴 신청(WITHDRAW) 회원 목록 -->
+    <select id="findWithdrawMembers" resultType="com.todayeat.dto.MemberDTO">
+        SELECT *
+        FROM MEMBER
+        WHERE MEMBER_STATUS = 'WITHDRAW'
+        ORDER BY MEMBER_ID DESC
+    </select>
+
+    <!--
+        연쇄 삭제용 — 이 회원의 소셜 로그인 연결(MEMBER_SOCIAL) 삭제
+        MEMBER 를 지우기 전에 MEMBER_SOCIAL 자식을 먼저 지워야 FK 오류가 안 남
+    -->
+    <delete id="deleteSocialByMember" parameterType="int">
+        DELETE FROM MEMBER_SOCIAL WHERE MEMBER_ID = #{memberId}
+    </delete>
+
+    <!-- 연쇄 삭제용 — 회원 본인 하드 삭제 (행 자체 제거) -->
+    <delete id="deleteById" parameterType="int">
+        DELETE FROM MEMBER WHERE MEMBER_ID = #{memberId}
+    </delete>
+
+</mapper>

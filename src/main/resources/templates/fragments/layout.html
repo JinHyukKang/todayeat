@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!--
+    일반 헤더 fragment
+    th:fragment="header" — 다른 HTML 파일에서 이 이름으로 불러다 씀
+    로그인 상태에 따라 메뉴가 다르게 표시됨
+-->
+<header th:fragment="header" class="header">
+    <a class="logo" href="/">🍽 오늘뭐먹지</a>
+    <nav class="nav">
+        <a href="/map">📍 지도</a>
+
+        <!-- 로그인 상태일 때 표시 -->
+        <th:block th:if="${session.loginMember != null}">
+            <span class="user-name"
+                  th:text="|안녕하세요, ${session.loginMember.memberName}님|">
+                안녕하세요, 홍길동님
+            </span>
+            <a href="/post/write" class="btn-nav">✏️ 글쓰기</a>
+            <a href="/member/mypage">마이페이지</a>
+            <!-- ADMIN 등급일 때만 표시 — 일반 회원(USER)에게는 보이지 않음 -->
+            <a href="/admin"
+               th:if="${session.loginMember.memberRole == 'ADMIN'}"
+               style="color:#e74c3c; font-weight:bold;">⚙ 관리자</a>
+            <a href="/member/logout">로그아웃</a>
+        </th:block>
+
+        <!-- 비로그인 상태일 때 표시 -->
+        <th:block th:unless="${session.loginMember != null}">
+            <a href="/member/login-form">로그인</a>
+            <a href="/member/join-form" class="btn-nav">회원가입</a>
+        </th:block>
+    </nav>
+</header>
+
+<!-- 공통 푸터 fragment -->
+<footer th:fragment="footer" class="footer">ⓒ 2025 오늘뭐먹지</footer>
+
+</body>
+</html>

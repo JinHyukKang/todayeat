@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+
+<head>
+	<meta charset="UTF-8">
+	<title>오늘뭐먹지 - 마이페이지</title>
+	<link rel="stylesheet" href="/css/style.css">
+</head>
+
+<body>
+
+	<header th:replace="~{fragments/layout :: header}"></header>
+
+	<div class="container" style="max-width:680px;">
+		<div class="page-title">마이페이지</div>
+
+		<!-- 프로필 요약 -->
+		<div class="card">
+			<div style="display:flex; align-items:center; gap:20px;">
+				<!-- 프로필 사진이 있을 때 -->
+				<img th:if="${member.memberProfileImg != null}"
+				     th:src="@{/upload/{img}(img=${member.memberProfileImg})}"
+				     class="profile-img"
+				     style="object-fit:cover;"
+				     alt="프로필 사진">
+
+				<!-- 프로필 사진이 없을 때 -->
+				<div th:unless="${member.memberProfileImg != null}" class="profile-img">사진</div>
+				<div>
+					<!-- th:text — ${member.필드명} 으로 DB에서 가져온 값을 출력 -->
+					<div style="font-size:1.2rem; font-weight:bold;" th:text="${member.memberName}">홍길동</div>
+					<div class="text-muted text-sm mt-8" th:text="${member.memberLoginId}">hong123</div>
+					<div class="text-muted text-sm" th:text="${member.memberEmail}">hong@email.com</div>
+					<div class="mt-8">
+						<span class="badge badge-primary">일반 회원</span>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<!-- 회원정보 수정 -->
+		<div class="card">
+			<h3 style="margin-bottom:20px;">회원 정보 수정</h3>
+
+			<!-- 수정 성공 메시지 — redirectAttrs.addFlashAttribute("successMsg", ...) 로 전달된 값 -->
+			<div th:if="${successMsg}" class="alert alert-success" th:text="${successMsg}"
+				style="padding:10px 14px; background:#d4edda; color:#155724; border-radius:6px; margin-bottom:16px;"></div>
+
+			<!-- 수정 실패 메시지 — redirectAttrs.addFlashAttribute("errorMsg", ...) 로 전달된 값 -->
+			<div th:if="${errorMsg}" class="alert alert-danger" th:text="${errorMsg}"
+				style="padding:10px 14px; background:#f8d7da; color:#721c24; border-radius:6px; margin-bottom:16px;"></div>
+
+			<!-- th:action — Thymeleaf 방식으로 폼 전송 URL 지정 -->
+			<form th:action="@{/member/update}" method="post" enctype="multipart/form-data">
+
+				<div class="form-group">
+					<label>아이디</label>
+					<!-- th:value — DB에서 가져온 아이디를 읽기 전용으로 표시 -->
+					<input class="form-control" type="text" th:value="${member.memberLoginId}" readonly
+						style="background:#f8f9fa; color:#888;">
+					<div class="text-muted text-sm mt-8">아이디는 변경할 수 없습니다</div>
+				</div>
+
+				<div class="form-group">
+					<label>이름</label>
+					<!-- th:value — 기존 이름을 폼에 미리 채워둠 -->
+					<input class="form-control" type="text" name="memberName" th:value="${member.memberName}">
+				</div>
+
+				<div class="form-group">
+					<label>프로필 사진</label>
+					<div style="display:flex; align-items:center; gap:16px; margin-bottom:10px;">
+						<!-- 현재 프로필 사진이 있을 때 -->
+					<img th:if="${member.memberProfileImg != null}"
+					     th:src="@{/upload/{img}(img=${member.memberProfileImg})}"
+					     class="profile-img"
+					     style="object-fit:cover;"
+					     alt="현재 프로필 사진">
+
+					<!-- 현재 프로필 사진이 없을 때 -->
+					<div th:unless="${member.memberProfileImg != null}" class="profile-img">현재<br>사진</div>
+					<div>
+						<!-- name="memberProfileImgFile" — MemberDTO.memberProfileImgFile(MultipartFile) 필드와 이름 일치 -->
+					<input type="file" name="memberProfileImgFile" accept="image/*" style="font-size:0.85rem;">
+							<div class="text-muted text-sm mt-8">JPG, PNG · 최대 5MB</div>
+						</div>
+					</div>
+				</div>
+
+				<div class="form-group">
+					<label>현재 비밀번호</label>
+					<!-- name="currentPwd" — MemberDTO.currentPwd 필드에 자동 매핑 -->
+					<input class="form-control" type="password" name="currentPwd" placeholder="변경 시 현재 비밀번호 입력">
+				</div>
+
+				<div class="form-group">
+					<label>새 비밀번호</label>
+					<!-- name="memberPwd" — MemberDTO.memberPwd 필드에 자동 매핑 -->
+					<input class="form-control" type="password" name="memberPwd" placeholder="새 비밀번호 (변경하지 않으면 비워두세요)">
+				</div>
+
+				<button class="btn btn-primary" type="submit" style="padding:10px 28px;">수정 완료</button>
+
+			</form>
+		</div>
+
+		<!-- 내가 쓴 글 -->
+		<div class="card">
+			<!--
+				${#lists.size(postList)} — postList의 개수를 숫자로 출력
+				게시글이 없으면 0이 표시됨
+			-->
+			<h3 style="margin-bottom:16px;">
+				내가 쓴 후기 <span style="color:#4a90d9;" th:text="${#lists.size(postList)}">0</span>
+			</h3>
+
+			<!-- 게시글이 하나도 없을 때 안내 메시지 -->
+			<div th:if="${#lists.isEmpty(postList)}"
+			     style="text-align:center; padding:30px 0; color:#aaa; font-size:0.9rem;">
+				아직 작성한 후기가 없습니다.
+			</div>
+
+			<!--
+				th:each="post : ${postList}" — postList를 하나씩 꺼내 반복 출력
+				th:href — 카드 클릭 시 해당 게시글 상세 페이지로 이동
+			-->
+			<a class="post-card"
+			   th:each="post : ${postList}"
+			   th:href="@{/post/{id}(id=${post.postId})}"
+			   style="margin-bottom:8px;">
+
+				<!-- 사진이 있을 때 -->
+				<img th:if="${post.postImg != null}"
+				     th:src="@{/upload/{img}(img=${post.postImg})}"
+				     class="post-thumb"
+				     style="object-fit:cover;"
+				     alt="게시글 사진">
+
+				<!-- 사진이 없을 때 -->
+				<div th:unless="${post.postImg != null}" class="img-placeholder post-thumb">사진</div>
+
+				<div class="post-info">
+					<div class="post-title" th:text="${post.postTitle}">제목</div>
+					<!--
+						| | 리터럴 치환 — 날짜·좋아요·댓글 수를 한 줄로 표시
+						예) "2025.04.23 · ♥ 5 · 💬 2"
+					-->
+					<div class="post-meta"
+					     th:text="|${post.postCreatedAt} &nbsp;·&nbsp; ♥ ${post.likeCount} &nbsp;·&nbsp; 💬 ${post.commentCount}|">
+						날짜 · ♥ 0 · 💬 0
+					</div>
+				</div>
+			</a>
+		</div>
+
+		<!-- 회원 탈퇴 (신청) -->
+		<div class="card" style="border: 1px solid #fde8e8;">
+			<h3 style="color:#e74c3c; margin-bottom:8px;">회원 탈퇴</h3>
+			<p class="text-muted text-sm" style="margin-bottom:16px;">
+				탈퇴를 신청하면 즉시 로그아웃되며 다시 로그인할 수 없습니다.<br>
+				관리자 확인 후 회원님이 작성한 모든 게시글·댓글이 완전히 삭제됩니다.
+			</p>
+			<!-- th:action — Thymeleaf 방식으로 탈퇴 URL 지정 -->
+			<form th:action="@{/member/delete}" method="post" onsubmit="return confirm('탈퇴를 신청하시겠습니까? 신청 즉시 로그아웃되며 되돌릴 수 없습니다.')">
+				<button class="btn btn-danger btn-sm" type="submit">탈퇴 신청</button>
+			</form>
+		</div>
+
+	</div>
+
+	<footer th:replace="~{fragments/layout :: footer}"></footer>
+
+</body>
+
+</html>

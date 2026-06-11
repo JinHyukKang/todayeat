@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+
+<head>
+    <meta charset="UTF-8">
+    <title>오늘뭐먹지 - 게시글 상세</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+
+<body>
+
+    <!-- 서버에서 내려준 데이터를 data-* 속성으로 저장 (화면에 보이지 않음) -->
+    <!-- page-data.js 가 이 값을 읽어 postId, isLoggedIn 전역 변수로 설정함 -->
+    <!--
+        data-lat, data-lng 추가 — 서버에서 내려준 장소 좌표를 HTML에 심어둠
+        아래 JavaScript가 이 값을 읽어 지도에 마커를 꽂음
+    -->
+    <div id="page-data"
+         style="display:none;"
+         th:attr="data-post-id=${post.postId},
+                  data-logged-in=${session.loginMember != null},
+                  data-lat=${post.placeLat},
+                  data-lng=${post.placeLng}">
+    </div>
+
+	<header th:replace="~{fragments/layout :: header}"></header>
+
+	<div class="container" style="max-width: 800px;">
+
+		<!-- 게시글 헤더 -->
+		<div class="card">
+			<div class="flex-between mb-8">
+				<h2 style="font-size:1.4rem;" th:text="${post.postTitle}">제목</h2>
+				<span class="stars" th:text="|★ ${post.postRating}|">★★★★★</span>
+			</div>
+			<div class="text-muted text-sm mb-16">
+				📍 위치 정보 &nbsp;|&nbsp; 작성자: <strong th:text="${post.memberName}">홍길동</strong>
+				&nbsp;|&nbsp; <span th:text="${post.postCreatedAt}">2025.04.23</span>
+			</div>
+
+			<!-- 대표 사진 -->
+			<!-- 사진이 있을 때 -->
+			<img th:if="${post.postImg != null}"
+			     th:src="@{/upload/{img}(img=${post.postImg})}"
+			     style="width:100%; height:320px; object-fit:cover; border-radius:8px; margin-bottom:20px;"
+			     alt="게시글 사진">
+
+			<!-- 사진이 없을 때 -->
+			<div th:unless="${post.postImg != null}"
+			     class="img-placeholder"
+			     style="height: 320px; margin-bottom: 20px;">
+				대표 사진 없음
+			</div>
+
+			<!-- 본문 -->
+			<p style="line-height: 1.8; color: #444;" th:text="${post.postContent}">내용</p>
+
+			<hr class="divider">
+
+			<!-- 지도 -->
+			<div class="mb-8">
+				<strong>📍 맛집 위치</strong>
+				<span style="margin-left:8px; color:#555; font-size:0.9rem;" th:text="${post.placeName}"></span>
+			</div>
+			<!--
+			    id="map-detail" — 아래 JavaScript가 이 div 안에 실제 카카오 지도를 그림
+			    가로·세로 크기가 반드시 지정되어 있어야 지도가 올바르게 표시됨
+			-->
+			<div id="map-detail" style="width:100%; height:280px; border-radius:8px; margin-bottom:20px;"></div>
+
+			<!-- 좋아요 -->
+			<div class="flex-between">
+				<!-- onclick="toggleLike()" — like.js 의 함수 호출 -->
+				<!-- th:class: 좋아요를 이미 눌렀으면 'like-btn liked' (핑크색), 아니면 'like-btn' (회색) -->
+				<button id="like-btn"
+				        onclick="toggleLike()"
+				        th:class="${liked} ? 'like-btn liked' : 'like-btn'">
+					♥ 좋아요 &nbsp;<strong id="like-count" th:text="${likeCount}">0</strong>
+				</button>
+
+				<!-- 본인 게시글일 때만 수정/삭제 버튼 표시 -->
+				<th:block th:if="${session.loginMember != null and session.loginMember.memberId == post.memberId}">
+				    <div class="flex gap-8">
+				        <a th:href="@{/post/update/{id}(id=${post.postId})}">
+				            <button class="btn btn-outline btn-sm" type="button">수정</button>
+				        </a>
+				        <form th:action="@{/post/delete/{id}(id=${post.postId})}"
+				              method="post"
+				              onsubmit="return confirm('게시글을 삭제하시겠습니까?')">
+				            <button class="btn btn-danger btn-sm" type="submit">삭제</button>
+				        </form>
+				    </div>
+				</th:block>
+			</div>
+		</div>
+
+		<!-- 댓글 -->
+		<div class="card">
+			<h3 style="margin-bottom:16px;">
+				댓글 <span id="comment-count" style="color:#4a90d9;">0</span>
+			</h3>
+
+			<!-- 댓글 목록 컨테이너 — comment.js 의 loadComments() 가 이 안을 채움 -->
+			<div id="comment-list"></div>
+
+			<!-- 댓글 입력 -->
+			<div style="margin-top:20px; padding-top:16px; border-top:1px solid #eee;">
+				<div class="flex gap-8">
+					<input id="comment-input" class="form-control" type="text"
+					       placeholder="댓글을 입력하세요">
+					<!-- onclick="writeComment()" — comment.js 의 함수 호출 -->
+					<button class="btn btn-primary" type="button"
+					        onclick="writeComment()" style="white-space:nowrap;">등록</button>
+				</div>
+			</div>
+		</div>
+
+		<a th:href="@{/}"><button class="btn btn-secondary">← 목록으로</button></a>
+
+	</div>
+
+	<footer th:replace="~{fragments/layout :: footer}"></footer>
+
+	<!-- 스크립트 로드 순서 중요! -->
+	<!-- 1. page-data.js — data-* 속성을 읽어 postId, isLoggedIn 전역 변수 설정 -->
+	<!-- 2. like.js      — toggleLike() 함수 정의 (postId, isLoggedIn 사용) -->
+	<!-- 3. comment.js   — loadComments() 등 정의 + 페이지 로드 시 즉시 실행 -->
+	<script src="/js/page-data.js"></script>
+	<script src="/js/like.js"></script>
+	<script src="/js/comment.js"></script>
+
+	<!--
+	    카카오맵 SDK 로드 — write.html과 동일한 방식
+	    libraries=services 포함 (일관성 유지)
+	-->
+	<script th:src="|https://dapi.kakao.com/v2/maps/sdk.js?appkey=${kakaoKey}&libraries=services|"></script>
+
+	<script>
+		// page-data div에서 서버가 심어둔 좌표 값 읽기
+		var pageData = document.getElementById('page-data');
+		var lat = parseFloat(pageData.dataset.lat); // 위도
+		var lng = parseFloat(pageData.dataset.lng); // 경도
+
+		// 지도 초기화 — map-detail div에 카카오 지도 그리기
+		var container = document.getElementById('map-detail');
+		var options = {
+			center: new kakao.maps.LatLng(lat, lng),
+			level: 4
+		};
+		var map = new kakao.maps.Map(container, options);
+
+		// 마커 표시 — 맛집 위치에 핀 꽂기
+		var marker = new kakao.maps.Marker({
+			position: new kakao.maps.LatLng(lat, lng),
+			map: map
+		});
+	</script>
+
+</body>
+
+</html>

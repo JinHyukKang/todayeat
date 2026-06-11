@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.todayeat.mapper.CommentMapper">
+
+    <!--
+        id="write" — CommentMapper 인터페이스의 write() 메서드와 연결
+        useGeneratedKeys="true" — DB가 자동 생성한 PK(COMMENT_ID)를 Java 객체에 다시 넣어줌
+        keyProperty="commentId" — 자동 생성된 PK를 CommentDTO의 commentId 필드에 저장
+        → write() 호출 후 commentDTO.getCommentId() 로 새 댓글의 ID를 알 수 있음
+    -->
+    <insert id="write" useGeneratedKeys="true" keyProperty="commentId">
+        INSERT INTO COMMENT (POST_ID, MEMBER_ID, COMMENT_CONTENT)
+        VALUES (#{postId}, #{memberId}, #{commentContent})
+    </insert>
+
+    <!--
+        id="findByPostId" — CommentMapper 인터페이스의 findByPostId() 메서드와 연결
+        parameterType="int" — 게시글 번호를 전달받음
+        resultType — 조회 결과 각 행을 CommentDTO 에 담아 List로 반환
+
+        JOIN 설명:
+          JOIN MEMBER — COMMENT 테이블에는 회원 번호(MEMBER_ID)만 있음
+                        MEMBER 테이블에서 같은 MEMBER_ID를 찾아 이름(MEMBER_NAME)을 함께 가져옴
+          ORDER BY COMMENT_ID ASC — 오래된 댓글이 위에, 최신 댓글이 아래에 표시
+    -->
+    <select id="findByPostId" parameterType="int"
+            resultType="com.todayeat.dto.CommentDTO">
+        SELECT
+            c.COMMENT_ID,
+            c.POST_ID,
+            c.MEMBER_ID,
+            c.COMMENT_CONTENT,
+            c.COMMENT_CREATED_AT,
+            m.MEMBER_NAME
+        FROM COMMENT c
+                 JOIN MEMBER m ON c.MEMBER_ID = m.MEMBER_ID
+        WHERE c.POST_ID = #{postId}
+        ORDER BY c.COMMENT_ID ASC
+    </select>
+
+    <!--
+        id="delete" — CommentMapper 인터페이스의 delete() 메서드와 연결
+
+        ⚠️ WHERE 조건에 MEMBER_ID 포함이 핵심 보안 포인트
+           COMMENT_ID = #{commentId} AND MEMBER_ID = #{memberId}
+           → 타인의 댓글 번호를 URL에 직접 입력해도 MEMBER_ID가 다르면 삭제되지 않음
+           → 화면에서 삭제 버튼을 숨기는 것 + DB에서 차단하는 것 = 이중 보호
+    -->
+    <delete id="delete">
+        DELETE FROM COMMENT
+        WHERE COMMENT_ID = #{commentId} AND MEMBER_ID = #{memberId}
+    </delete>
+
+    <!-- 전체 댓글 수 — 통계 카드에 표시 -->
+    <select id="countAllComments" resultType="int">
+        SELECT COUNT(*) FROM COMMENT
+    </select>
+
+    <!-- ─── 28강(재작성) 추가 ─── -->
+
+    <!-- 특정 게시글의 댓글 전부 삭제 -->
+    <delete id="deleteByPost" parameterType="int">
+        DELETE FROM COMMENT WHERE POST_ID = #{postId}
+    </delete>
+
+    <!-- 특정 회원이 쓴 댓글 전부 삭제 -->
+    <delete id="deleteByMember" parameterType="int">
+        DELETE FROM COMMENT WHERE MEMBER_ID = #{memberId}
+    </delete>
+
+    <!--
+        관리자 강제삭제 — 기존 delete 와 비교
+          delete       : WHERE COMMENT_ID=? AND MEMBER_ID=?  (본인만)
+          deleteByAdmin: WHERE COMMENT_ID=?                  (누구든)
+    -->
+    <delete id="deleteByAdmin" parameterType="int">
+        DELETE FROM COMMENT WHERE COMMENT_ID = #{commentId}
+    </delete>
+
+    <!--
+        관리자용 최근 댓글 목록 (최근 10개)
+        JOIN MEMBER(작성자 이름) + JOIN POST(게시글 제목)
+    -->
+    <select id="findRecentCommentsForAdmin"
+            resultType="com.todayeat.dto.CommentDTO">
+        SELECT c.COMMENT_ID,
+               c.POST_ID,
+               c.MEMBER_ID,
+               c.COMMENT_CONTENT,
+               c.COMMENT_CREATED_AT,
+               m.MEMBER_NAME,
+               p.POST_TITLE
+        FROM COMMENT c
+                 JOIN MEMBER m ON c.MEMBER_ID = m.MEMBER_ID
+                 JOIN POST   p ON c.POST_ID   = p.POST_ID
+        ORDER BY c.COMMENT_ID DESC
+        LIMIT 10
+    </select>
+
+</mapper>

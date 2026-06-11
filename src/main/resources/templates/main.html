@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+
+<head>
+	<meta charset="UTF-8">
+	<title>오늘뭐먹지 - 메인</title>
+	<link rel="stylesheet" href="/css/style.css">
+</head>
+
+<body>
+
+	<header th:replace="~{fragments/layout :: header}"></header>
+
+	<div class="container">
+
+		<!-- 검색 -->
+		<form class="search-bar" action="/" method="get">
+			<!--
+			th:value="${keyword}"
+			— 검색 후 페이지 버튼을 눌러도 검색어가 칸에 남아 있도록 유지
+		-->
+		<input class="form-control" type="text" name="keyword"
+			   placeholder="맛집 이름이나 지역으로 검색하세요"
+			   th:value="${keyword}">
+			<button class="btn btn-primary" type="submit">검색</button>
+			<a href="/map"><button class="btn btn-outline" type="button">📍 내 주변 맛집</button></a>
+		</form>
+
+		<!-- 게시글 목록 -->
+
+		<!--
+		        게시글이 한 건도 없을 때 표시할 메시지
+		        th:if="${#lists.isEmpty(postList)}" — postList가 비어 있으면 이 태그를 출력
+		    -->
+		<div style="text-align:center; padding:80px 0; color:#aaa; font-size:1.1rem;"
+			th:if="${#lists.isEmpty(postList)}">
+			아직 등록된 게시글이 없습니다. 첫 번째 맛집 후기를 남겨보세요! 🍜
+		</div>
+
+		<!--
+		        th:each="post : ${postList}"
+		        · postList에서 PostDTO를 하나씩 꺼내 post 변수에 담음
+		        · 이 <a> 태그 전체를 postList의 개수만큼 반복해서 출력
+		        · postList가 비어 있으면 한 번도 출력되지 않음
+
+		        th:href="@{/post/{id}(id=${post.postId})}"
+		        · 각 카드를 클릭하면 해당 게시글 상세 페이지로 이동
+		        · 예) postId가 3이면 → /post/3
+		    -->
+		<a class="post-card" th:each="post : ${postList}" th:href="@{/post/{id}(id=${post.postId})}">
+
+			<!-- 사진이 있을 때 -->
+			<img th:if="${post.postImg != null}"
+			     th:src="@{/upload/{img}(img=${post.postImg})}"
+			     class="post-thumb"
+			     style="object-fit:cover;"
+			     alt="게시글 사진">
+
+			<!-- 사진이 없을 때 -->
+			<div th:unless="${post.postImg != null}" class="img-placeholder post-thumb">사진</div>
+
+			<div class="post-info">
+
+				<!--
+		                th:text="${post.postTitle}" — postTitle 값을 이 태그의 텍스트로 출력
+		                태그 안의 "제목 예시" 텍스트는 th:text 가 있으면 무시됨 (브라우저 미리보기용)
+		            -->
+				<div class="post-title" th:text="${post.postTitle}">제목 예시</div>
+
+				<!--
+				    findAll 쿼리에 JOIN PLACE를 추가했으므로 placeName 값이 채워짐
+				    | | 리터럴 치환: 이모지 앞에 붙여서 "📍 홍대 파스타" 형태로 표시
+				-->
+				<div class="post-meta" th:text="|📍 ${post.placeName}|">📍 위치 정보</div>
+
+				<div class="post-footer">
+
+					<!--
+		                    별점 숫자로 표시
+		                    | | 안에서 문자열과 변수를 섞어 쓸 수 있음
+		                    예) postRating = 4 → "★ 4"
+		                -->
+					<span class="stars-sm" th:text="|★ ${post.postRating}|">★★★★★</span>
+
+					<div class="post-stats">
+						<!-- 작성자 이름 — MEMBER 테이블 JOIN으로 가져온 값 -->
+						<span th:text="${post.memberName}">작성자</span>
+
+						<!-- 작성 날짜 -->
+						<span th:text="${post.postCreatedAt}">날짜</span>
+
+						<!-- 좋아요·댓글 수 — findAll() 서브쿼리로 계산한 값 -->
+						<span th:text="|♥ ${post.likeCount}|">♥ 0</span>
+						<span th:text="|💬 ${post.commentCount}|">💬 0</span>
+					</div>
+				</div>
+			</div>
+		</a>
+
+		<!--
+			th:if="${pageInfo.totalPages > 0}"
+			— 게시글이 하나도 없으면(totalPages = 0) 페이지 버튼 전체를 숨김
+		-->
+		<div class="pagination" th:if="${pageInfo.totalPages > 0}">
+
+			<!-- ◀ 이전 블록 버튼 — 이전 블록이 있을 때만 표시 -->
+			<a class="page-btn"
+			   th:if="${pageInfo.hasPrevBlock}"
+			   th:href="@{/(keyword=${keyword}, page=${pageInfo.startPage - 1})}">◀</a>
+
+			<!--
+				페이지 번호 버튼 반복 생성
+				#numbers.sequence(시작, 끝) — 시작~끝 숫자를 순서대로 만들어주는 Thymeleaf 유틸리티
+				th:classappend — 현재 페이지와 같은 버튼에만 'active' 클래스 추가
+			-->
+			<a class="page-btn"
+			   th:each="p : ${#numbers.sequence(pageInfo.startPage, pageInfo.endPage)}"
+			   th:href="@{/(keyword=${keyword}, page=${p})}"
+			   th:text="${p}"
+			   th:classappend="${p == pageInfo.currentPage} ? 'active' : ''">1</a>
+
+			<!-- ▶ 다음 블록 버튼 — 다음 블록이 있을 때만 표시 -->
+			<a class="page-btn"
+			   th:if="${pageInfo.hasNextBlock}"
+			   th:href="@{/(keyword=${keyword}, page=${pageInfo.endPage + 1})}">▶</a>
+
+		</div>
+		
+
+	</div>
+
+	<footer th:replace="~{fragments/layout :: footer}"></footer>
+
+</body>
+
+</html>
